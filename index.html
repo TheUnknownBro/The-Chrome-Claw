@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Claw Machine</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; height: 100%;
+    background: radial-gradient(circle at 50% 20%, #2b1055, #0d0221 70%);
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'Trebuchet MS', Arial, sans-serif;
+    overflow: hidden;
+  }
+  #wrap { text-align: center; }
+  h1 {
+    color: #ffce54; margin: 6px 0 12px;
+    text-shadow: 0 0 10px rgba(255,206,84,0.6), 0 0 2px #000;
+    letter-spacing: 2px; font-size: 26px;
+  }
+  #stage {
+    position: relative;
+    border-radius: 14px;
+    padding: 14px;
+    background: linear-gradient(160deg,#ff5f6d,#8a2be2 55%,#4834d4);
+    box-shadow: 0 0 0 4px #1a0933, 0 20px 50px rgba(0,0,0,0.6), inset 0 0 20px rgba(255,255,255,0.15);
+  }
+  canvas {
+    display: block;
+    background: linear-gradient(180deg,#101126 0%, #191a3a 55%, #05060f 100%);
+    border-radius: 8px;
+    box-shadow: inset 0 0 40px rgba(0,0,0,0.6);
+  }
+  #hint {
+    margin-top: 10px; color: #cfd3ff; font-size: 14px; opacity: 0.85;
+  }
+  #hint b { color: #ffe27a; }
+
+  canvas {
+    max-width: min(92vw, 900px);
+    height: auto;
+    touch-action: none;
+  }
+
+  /* ---------- Touch controls ---------- */
+  #controls {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 22px;
+    margin-top: 16px;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .ctrl-btn {
+    width: 74px; height: 74px;
+    border-radius: 50%;
+    border: none;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 30px;
+    color: #1a0933;
+    background: linear-gradient(160deg, #ffe27a, #ffab40);
+    box-shadow: 0 6px 0 #b56b00, 0 10px 18px rgba(0,0,0,0.5);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+    transition: transform 0.05s ease;
+  }
+  .ctrl-btn:active,
+  .ctrl-btn.pressed {
+    transform: translateY(5px);
+    box-shadow: 0 1px 0 #b56b00, 0 4px 10px rgba(0,0,0,0.5);
+  }
+  #dropBtn {
+    width: 96px; height: 96px;
+    font-size: 15px;
+    font-weight: bold;
+    letter-spacing: 1px;
+    background: linear-gradient(160deg, #ff8a8a, #ff4757);
+    color: #4a0000;
+    box-shadow: 0 6px 0 #8f0e0e, 0 10px 18px rgba(0,0,0,0.5);
+  }
+  #dropBtn:active,
+  #dropBtn.pressed {
+    box-shadow: 0 1px 0 #8f0e0e, 0 4px 10px rgba(0,0,0,0.5);
+  }
+
+  /* ---------- Coin slot ---------- */
+  #coinRow {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 12px;
+  }
+  #coinSlot {
+    width: 70px; height: 34px;
+    background: linear-gradient(160deg,#555a80,#2a2c48);
+    border-radius: 6px;
+    border: 2px solid #12132a;
+    position: relative;
+    box-shadow: inset 0 3px 6px rgba(0,0,0,0.6);
+  }
+  #coinSlot::after {
+    content: '';
+    position: absolute;
+    top: 50%; left: 50%;
+    width: 34px; height: 8px;
+    background: #05060f;
+    border-radius: 3px;
+    transform: translate(-50%, -50%);
+    box-shadow: inset 0 2px 3px rgba(0,0,0,0.8);
+  }
+  #insertBtn {
+    padding: 10px 22px;
+    border: none;
+    border-radius: 30px;
+    font-weight: bold;
+    font-size: 16px;
+    letter-spacing: 1px;
+    color: #4a2e00;
+    background: linear-gradient(160deg, #ffe27a, #ffc107);
+    box-shadow: 0 5px 0 #b58100, 0 8px 16px rgba(0,0,0,0.5);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  #insertBtn:active {
+    transform: translateY(4px);
+    box-shadow: 0 1px 0 #b58100, 0 4px 10px rgba(0,0,0,0.5);
+  }
+  #credits {
+    color: #ffe27a;
+    font-weight: bold;
+    font-size: 16px;
+    min-width: 90px;
+    text-align: left;
+  }
+
+  /* ---------- Rarity legend & prize log ---------- */
+  #legend {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 14px;
+    margin-top: 14px;
+    font-size: 13px;
+    color: #dfe1ff;
+  }
+  .legend-item { display: flex; align-items: center; gap: 6px; }
+  .dot {
+    width: 12px; height: 12px;
+    border-radius: 50%;
+    display: inline-block;
+    box-shadow: 0 0 5px rgba(255,255,255,0.5);
+  }
+  #prizeLog {
+    margin-top: 10px;
+    max-width: 620px;
+    color: #cfd3ff;
+    font-size: 13px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    justify-content: center;
+  }
+  .log-title { color: #ffe27a; font-weight: bold; }
+  .log-item {
+    padding: 4px 10px;
+    border-radius: 14px;
+    background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.25);
+    white-space: nowrap;
+  }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <h1>🕹️ CLAW MACHINE 🕹️</h1>
+  <div id="coinRow">
+    <div id="coinSlot" title="Coin slot"></div>
+    <button id="insertBtn">🪙 INSERT COIN</button>
+    <span id="credits">Turns: 0</span>
+  </div>
+  <div id="stage">
+    <canvas id="game" width="900" height="650"></canvas>
+  </div>
+  <div id="hint"><b>&larr; &rarr;</b> move claw &nbsp;|&nbsp; <b>SPACE</b> drop claw &nbsp;|&nbsp; insert a coin first to get a turn!</div>
+
+  <div id="controls">
+    <button id="leftBtn" class="ctrl-btn" aria-label="Move left">&larr;</button>
+    <button id="dropBtn" class="ctrl-btn">DROP</button>
+    <button id="rightBtn" class="ctrl-btn" aria-label="Move right">&rarr;</button>
+  </div>
+
+  <div id="legend">
+    <span class="legend-item"><span class="dot" style="background:#43d17a"></span>Common</span>
+    <span class="legend-item"><span class="dot" style="background:#4fa3f7"></span>Uncommon</span>
+    <span class="legend-item"><span class="dot" style="background:#ffd93d"></span>Rare</span>
+    <span class="legend-item"><span class="dot" style="background:#ff5b5b"></span>Mythic (10%)</span>
+  </div>
+
+  <div id="prizeLog"><span class="log-title">Recent Wins:</span><span id="logItems"></span></div>
+</div>
+
+<script>
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const W = canvas.width, H = canvas.height;
+
+// ---------- Layout constants ----------
+const railY   = 50;
+const pitLeft = 180, pitRight = 860, pitTop = 400, floorY = 580;
+const chuteLeft = 20, chuteRight = 160, chuteTop = 380, chuteBottom = 615;
+const chuteTargetX = (chuteLeft + chuteRight) / 2;
+
+const grabRangeX = 32, grabRangeY = 34;
+
+// ---------- Claw ----------
+const claw = {
+  x: 520,
+  minX: pitLeft + 30,
+  maxX: pitRight - 30,
+  armLength: 0,
+  maxArmLength: floorY - (railY + 10) - 10,
+  hSpeed: 5,
+  vSpeed: 6,
+  openAmount: 1,       // 1 = fully open, 0 = fully closed
+  state: 'idle',       // idle, dropping, closing, rising, toChute, releasing, returning
+  holding: null,
+  returnX: 520,
+};
+
+// ---------- Prizes & Rarity System ----------
+// weight = relative spawn chance (must sum to 100). Mythic is fixed at 10%.
+const RARITIES = [
+  { name: 'Common',   color: '#43d17a', weight: 50, items: ['Mystery Disc', 'Toy Car', 'Pokémon Card Pack'] },
+  { name: 'Uncommon', color: '#4fa3f7', weight: 30, items: ['Squishy Toy', 'Nee-Doh Ball'] },
+  { name: 'Rare',     color: '#ffd93d', weight: 10, items: ['Prize of Your Choice'] },
+  { name: 'Mythic',   color: '#ff5b5b', weight: 10, items: ['PS5', 'Tablet'] },
+];
+
+function pickRarity() {
+  const total = RARITIES.reduce((s, r) => s + r.weight, 0);
+  let roll = Math.random() * total;
+  for (const r of RARITIES) {
+    if (roll < r.weight) return r;
+    roll -= r.weight;
+  }
+  return RARITIES[0];
+}
+
+function pickItem(rarity) {
+  return rarity.items[Math.floor(Math.random() * rarity.items.length)];
+}
+
+let score = 0;
+let credits = 0;
+let wonLog = []; // recent wins: { name, rarityName, color }
+
+function rand(min, max) { return Math.random() * (max - min) + min; }
+
+function spawnPrize() {
+  let p;
+  let tries = 0;
+  do {
+    const rarity = pickRarity();
+    p = {
+      radius: rarity.name === 'Mythic' ? 26 : rand(18, 25),
+      rarity: rarity,
+      color: rarity.color,
+      caught: false,
+      falling: false,
+    };
+    p.x = rand(pitLeft + 40, pitRight - 40);
+    p.y = floorY - p.radius;
+    tries++;
+  } while (tries < 25 && prizes && prizes.some(o => Math.hypot(o.x - p.x, o.y - p.y) < (o.radius + p.radius + 6)));
+  return p;
+}
+
+let prizes = [];
+for (let i = 0; i < 5; i++) prizes.push(spawnPrize());
+
+// ---------- Input ----------
+const keys = {};
+window.addEventListener('keydown', e => {
+  if (['ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
+  keys[e.code] = true;
+  if (e.code === 'Space') triggerDrop();
+});
+window.addEventListener('keyup', e => { keys[e.code] = false; });
+
+// ---------- Coin / credits ----------
+const creditsEl = document.getElementById('credits');
+const insertBtn = document.getElementById('insertBtn');
+let noCoinFlashTimer = 0;
+let winToast = null;
+let winToastTimer = 0;
+
+function updateCreditsDisplay() {
+  creditsEl.textContent = 'Turns: ' + credits;
+}
+
+const logItemsEl = document.getElementById('logItems');
+function updatePrizeLog() {
+  logItemsEl.innerHTML = wonLog.map(w =>
+    `<span class="log-item" style="border-color:${w.color}">${w.name} <small style="opacity:0.7">(${w.rarityName})</small></span>`
+  ).join('');
+}
+
+function insertCoin() {
+  credits++;
+  updateCreditsDisplay();
+}
+
+insertBtn.addEventListener('click', insertCoin);
+insertBtn.addEventListener('touchstart', e => { e.preventDefault(); insertCoin(); }, { passive: false });
+
+// ---------- On-screen touch controls (iPad / mobile) ----------
+function triggerDrop() {
+  if (claw.state !== 'idle') return;
+  if (credits <= 0) {
+    noCoinFlashTimer = 60; // flash "insert coin" message for ~1 second
+    return;
+  }
+  credits--;
+  updateCreditsDisplay();
+  claw.returnX = claw.x;
+  claw.state = 'dropping';
+}
+
+function bindHoldButton(el, keyCode) {
+  const press = ev => { ev.preventDefault(); keys[keyCode] = true; el.classList.add('pressed'); };
+  const release = ev => { ev.preventDefault(); keys[keyCode] = false; el.classList.remove('pressed'); };
+  el.addEventListener('touchstart', press, { passive: false });
+  el.addEventListener('touchend', release, { passive: false });
+  el.addEventListener('touchcancel', release, { passive: false });
+  el.addEventListener('mousedown', press);
+  el.addEventListener('mouseup', release);
+  el.addEventListener('mouseleave', release);
+}
+
+function bindTapButton(el, fn) {
+  const trigger = ev => { ev.preventDefault(); el.classList.add('pressed'); fn(); };
+  const release = ev => { ev.preventDefault(); el.classList.remove('pressed'); };
+  el.addEventListener('touchstart', trigger, { passive: false });
+  el.addEventListener('touchend', release, { passive: false });
+  el.addEventListener('mousedown', trigger);
+  el.addEventListener('mouseup', release);
+  el.addEventListener('mouseleave', release);
+}
+
+const leftBtn = document.getElementById('leftBtn');
+const rightBtn = document.getElementById('rightBtn');
+const dropBtn = document.getElementById('dropBtn');
+
+bindHoldButton(leftBtn, 'ArrowLeft');
+bindHoldButton(rightBtn, 'ArrowRight');
+bindTapButton(dropBtn, triggerDrop);
+
+// ---------- Update ----------
+function doGrabCheck() {
+  const headY = railY + 10 + claw.armLength;
+  for (const p of prizes) {
+    if (p.caught) continue;
+    const dx = p.x - claw.x;
+    const dy = p.y - headY;
+    if (Math.abs(dx) < grabRangeX && Math.abs(dy) < grabRangeY + p.radius) {
+      p.caught = true;
+      claw.holding = p;
+      break;
+    }
+  }
+}
+
+function update() {
+  if (noCoinFlashTimer > 0) noCoinFlashTimer--;
+  if (winToastTimer > 0) { winToastTimer--; if (winToastTimer <= 0) winToast = null; }
+
+  if (claw.state === 'idle') {
+    if (keys['ArrowLeft'])  claw.x = Math.max(claw.minX, claw.x - claw.hSpeed);
+    if (keys['ArrowRight']) claw.x = Math.min(claw.maxX, claw.x + claw.hSpeed);
+    return;
+  }
+
+  if (claw.state === 'dropping') {
+    claw.armLength += claw.vSpeed;
+    if (claw.armLength >= claw.maxArmLength) {
+      claw.armLength = claw.maxArmLength;
+      claw.state = 'closing';
+    }
+    return;
+  }
+
+  if (claw.state === 'closing') {
+    claw.openAmount -= 0.06;
+    if (claw.openAmount <= 0) {
+      claw.openAmount = 0;
+      doGrabCheck();
+      claw.state = 'rising';
+    }
+    return;
+  }
+
+  if (claw.state === 'rising') {
+    claw.armLength -= claw.vSpeed;
+    if (claw.holding) {
+      claw.holding.x = claw.x;
+      claw.holding.y = railY + 10 + claw.armLength + claw.holding.radius + 14;
+    }
+    if (claw.armLength <= 0) {
+      claw.armLength = 0;
+      if (claw.holding) {
+        claw.state = 'toChute';
+      } else {
+        claw.openAmount = 1;
+        claw.state = 'idle';
+      }
+    }
+    return;
+  }
+
+  if (claw.state === 'toChute') {
+    claw.x -= claw.hSpeed * 1.3;
+    if (claw.holding) {
+      claw.holding.x = claw.x;
+      claw.holding.y = railY + 10 + claw.holding.radius + 14;
+    }
+    if (claw.x <= chuteTargetX) {
+      claw.x = chuteTargetX;
+      claw.state = 'releasing';
+    }
+    return;
+  }
+
+  if (claw.state === 'releasing') {
+    claw.openAmount = Math.min(1, claw.openAmount + 0.08);
+    if (claw.holding) {
+      claw.holding.y += 6;
+      claw.holding.x = claw.x;
+      if (claw.holding.y > chuteBottom - claw.holding.radius - 6) {
+        // caught!
+        score++;
+        const caughtPrize = claw.holding;
+        const wonItem = pickItem(caughtPrize.rarity);
+        wonLog.unshift({ name: wonItem, rarityName: caughtPrize.rarity.name, color: caughtPrize.color });
+        wonLog = wonLog.slice(0, 6);
+        updatePrizeLog();
+        winToast = { text: `${caughtPrize.rarity.name.toUpperCase()}: ${wonItem}!`, color: caughtPrize.color };
+        winToastTimer = 150;
+        prizes = prizes.filter(p => p !== caughtPrize);
+        claw.holding = null;
+        setTimeout(() => { prizes.push(spawnPrize()); }, 700);
+        claw.state = 'returning';
+      }
+    }
+    return;
+  }
+
+  if (claw.state === 'returning') {
+    if (claw.x < claw.returnX) {
+      claw.x = Math.min(claw.returnX, claw.x + claw.hSpeed * 1.3);
+    } else {
+      claw.x = Math.max(claw.returnX, claw.x - claw.hSpeed * 1.3);
+    }
+    if (Math.abs(claw.x - claw.returnX) < 2) {
+      claw.x = claw.returnX;
+      claw.openAmount = 1;
+      claw.state = 'idle';
+    }
+    return;
+  }
+}
+
+// ---------- Draw ----------
+function drawBackground() {
+  ctx.fillStyle = '#0c0d20';
+  ctx.fillRect(0, 0, W, H);
+
+  // starry glow dots
+  ctx.fillStyle = 'rgba(255,255,255,0.06)';
+  for (let i = 0; i < 40; i++) {
+    const gx = (i * 137) % W, gy = (i * 53) % (pitTop - 20);
+    ctx.beginPath();
+    ctx.arc(gx, gy, 1.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function drawChute() {
+  ctx.fillStyle = '#1e2140';
+  ctx.fillRect(chuteLeft, chuteTop, chuteRight - chuteLeft, chuteBottom - chuteTop);
+  ctx.strokeStyle = '#ffce54';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(chuteLeft, chuteTop, chuteRight - chuteLeft, chuteBottom - chuteTop);
+
+  ctx.fillStyle = '#ffce54';
+  ctx.font = 'bold 14px Trebuchet MS';
+  ctx.textAlign = 'center';
+  ctx.fillText('CHUTE', (chuteLeft + chuteRight) / 2, chuteTop - 10);
+
+  // little pile of "collected" dots at bottom of chute
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(chuteLeft, chuteTop, chuteRight - chuteLeft, chuteBottom - chuteTop);
+  ctx.clip();
+  for (let i = 0; i < Math.min(score, 12); i++) {
+    const cx = chuteLeft + 20 + (i % 4) * 30;
+    const cy = chuteBottom - 20 - Math.floor(i / 4) * 24;
+    ctx.fillStyle = wonLog[i] ? wonLog[i].color : RARITIES[i % RARITIES.length].color;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 11, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawPit() {
+  // side walls + floor
+  ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(pitLeft, pitTop);
+  ctx.lineTo(pitLeft, floorY);
+  ctx.lineTo(pitRight, floorY);
+  ctx.lineTo(pitRight, pitTop);
+  ctx.stroke();
+
+  ctx.fillStyle = 'rgba(255,255,255,0.04)';
+  ctx.fillRect(pitLeft, pitTop, pitRight - pitLeft, floorY - pitTop);
+}
+
+function drawPrize(p) {
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+  const grad = ctx.createRadialGradient(p.x - p.radius * 0.35, p.y - p.radius * 0.35, 1, p.x, p.y, p.radius);
+  grad.addColorStop(0, '#ffffff');
+  grad.addColorStop(0.15, p.color);
+  grad.addColorStop(1, p.color);
+  ctx.fillStyle = grad;
+  ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = 'rgba(0,0,0,0.25)';
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawClaw() {
+  // rail track
+  ctx.strokeStyle = '#555a80';
+  ctx.lineWidth = 6;
+  ctx.beginPath();
+  ctx.moveTo(pitLeft - 20, railY);
+  ctx.lineTo(pitRight + 20, railY);
+  ctx.stroke();
+
+  // motor box
+  ctx.fillStyle = '#e8b923';
+  ctx.fillRect(claw.x - 18, railY - 12, 36, 22);
+  ctx.strokeStyle = '#5a4a10';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(claw.x - 18, railY - 12, 36, 22);
+
+  const armTopY = railY + 10;
+  const headY = armTopY + claw.armLength;
+
+  // cable/arm
+  ctx.strokeStyle = '#b7bbd6';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(claw.x, armTopY);
+  ctx.lineTo(claw.x, headY);
+  ctx.stroke();
+
+  // joint
+  ctx.fillStyle = '#dcdfff';
+  ctx.beginPath();
+  ctx.arc(claw.x, headY, 7, 0, Math.PI * 2);
+  ctx.fill();
+
+  // prongs
+  const angDeg = 15 + claw.openAmount * 48;
+  const ang = angDeg * Math.PI / 180;
+  const prongLen = 34;
+
+  ctx.strokeStyle = '#ffde59';
+  ctx.lineCap = 'round';
+  ctx.lineWidth = 6;
+  for (const side of [-1, 1]) {
+    const tipX = claw.x + side * Math.sin(ang) * prongLen;
+    const tipY = headY + Math.cos(ang) * prongLen;
+    ctx.beginPath();
+    ctx.moveTo(claw.x, headY);
+    // slight curve using quadratic for a claw-like hook
+    const midX = claw.x + side * Math.sin(ang) * prongLen * 0.6;
+    const midY = headY + Math.cos(ang) * prongLen * 0.5;
+    ctx.quadraticCurveTo(midX, midY, tipX, tipY);
+    ctx.stroke();
+
+    // hook tip
+    ctx.beginPath();
+    ctx.arc(tipX, tipY, 4, 0, Math.PI * 2);
+    ctx.fillStyle = '#ffde59';
+    ctx.fill();
+  }
+}
+
+function drawHUD() {
+  ctx.textAlign = 'left';
+  ctx.font = 'bold 22px Trebuchet MS';
+  ctx.fillStyle = '#ffce54';
+  ctx.shadowColor = 'rgba(0,0,0,0.6)';
+  ctx.shadowBlur = 4;
+  ctx.fillText('Score: ' + score, W - 170, 34);
+  ctx.font = 'bold 16px Trebuchet MS';
+  ctx.fillStyle = '#a9ffb0';
+  ctx.fillText('Turns: ' + credits, W - 170, 58);
+  ctx.shadowBlur = 0;
+
+  if (noCoinFlashTimer > 0) {
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, noCoinFlashTimer / 20);
+    ctx.textAlign = 'center';
+    ctx.font = 'bold 34px Trebuchet MS';
+    ctx.fillStyle = '#ff5f5f';
+    ctx.shadowColor = 'rgba(0,0,0,0.8)';
+    ctx.shadowBlur = 6;
+    ctx.fillText('INSERT COIN TO PLAY', W / 2, pitTop / 2 + 10);
+    ctx.restore();
+  }
+
+  if (winToast && winToastTimer > 0) {
+    ctx.save();
+    const fade = winToastTimer > 30 ? 1 : winToastTimer / 30;
+    ctx.globalAlpha = fade;
+    const boxW = 420, boxH = 60;
+    const bx = W / 2 - boxW / 2, by = 70;
+    ctx.fillStyle = 'rgba(10,10,25,0.85)';
+    ctx.strokeStyle = winToast.color;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.roundRect ? ctx.roundRect(bx, by, boxW, boxH, 12) : ctx.rect(bx, by, boxW, boxH);
+    ctx.fill();
+    ctx.stroke();
+    ctx.textAlign = 'center';
+    ctx.font = 'bold 22px Trebuchet MS';
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText('🎉 YOU WON: ' + winToast.text, W / 2, by + boxH / 2 + 8);
+    ctx.restore();
+  }
+}
+
+function draw() {
+  drawBackground();
+  drawPit();
+  drawChute();
+  for (const p of prizes) drawPrize(p);
+  drawClaw();
+  drawHUD();
+}
+
+// ---------- Main loop ----------
+function loop() {
+  update();
+  draw();
+  requestAnimationFrame(loop);
+}
+loop();
+</script>
+</body>
+</html>
